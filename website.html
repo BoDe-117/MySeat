@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+    <title>SmartSeat Subang</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet"/>
+    <style>
+        :root{
+          --bg:#080e1c;--bg2:#0f1826;--bg3:#162030;--bg4:#1c2840;
+          --border:#243550;--border2:#2e4268;
+          --teal:#00e0c0;--teal2:#00b89e;--teal-g:rgba(0,224,192,.12);
+          --gold:#f5c842;--gold-g:rgba(245,200,66,.1);
+          --red:#ff4d6d;--amber:#ffab40;--green:#3de8a0;--blue:#4d9fff;
+          --txt:#dce8fa;--txt2:#8aa5cc;--txt3:#4a6282;
+          --mono:'Space Mono',monospace;--body:'DM Sans',sans-serif;--head:'Playfair Display',serif;
+          --nav:60px;--bnav:62px;--r:14px;--r2:8px;
+        }
+        *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+        html,body{background:var(--bg);color:var(--txt);font-family:var(--body);font-size:15px;line-height:1.6;min-height:100vh;overflow-x:hidden}
+
+        /* Dot grid bg */
+        body::before{content:'';position:fixed;inset:0;background-image:radial-gradient(rgba(0,224,192,.08) 1px,transparent 1px);background-size:28px 28px;pointer-events:none;z-index:0}
+
+        button{cursor:pointer;font-family:var(--body);border:none}
+        input,select,textarea{font-family:var(--body);font-size:14px;width:100%;background:var(--bg3);border:1.5px solid var(--border);color:var(--txt);border-radius:var(--r2);padding:12px 14px;outline:none;transition:all .2s;-webkit-appearance:none}
+        input:focus,select:focus,textarea:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-g)}
+        input::placeholder,textarea::placeholder{color:var(--txt3)}
+        a{color:var(--teal);text-decoration:none}
+        ::-webkit-scrollbar{width:4px;height:4px}
+        ::-webkit-scrollbar-track{background:transparent}
+        ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+        /* ── LEAFLET ── */
+        .leaflet-container{background:var(--bg2)!important}
+        .leaflet-tile{filter:brightness(.55) saturate(.4) hue-rotate(190deg)}
+        .leaflet-control-attribution{display:none!important}
+        .leaflet-control-zoom a{background:var(--bg4)!important;color:var(--teal)!important;border-color:var(--border)!important;width:34px!important;height:34px!important;line-height:34px!important}
+        .leaflet-popup-content-wrapper{background:var(--bg2)!important;color:var(--txt)!important;border:1px solid var(--border);border-radius:var(--r)!important;box-shadow:0 12px 40px rgba(0,0,0,.7)!important}
+        .leaflet-popup-tip{background:var(--bg2)!important}
+        .leaflet-popup-content{margin:16px!important;min-width:190px}
+
+        /* ── ANIMATIONS ── */
+        @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+        @keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes slideUp{from{opacity:0;transform:translateY(50px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes spin{to{transform:rotate(360deg)}}
+        @keyframes pop{0%,100%{transform:scale(1)}45%{transform:scale(1.45)}}
+        @keyframes glow{0%,100%{box-shadow:0 0 10px var(--teal-g)}50%{box-shadow:0 0 28px rgba(0,224,192,.4)}}
+        @keyframes scrollX{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+        @keyframes notifIn{from{opacity:0;transform:translateX(100px)}to{opacity:1;transform:translateX(0)}}
+
+        /* ── NAV ── */
+        #nav{position:fixed;top:0;left:0;right:0;height:var(--nav);background:rgba(8,14,28,.97);border-bottom:1px solid var(--border);z-index:9000;display:flex;align-items:center;padding:0 18px;gap:12px;backdrop-filter:blur(16px)}
+        .logo{display:flex;align-items:center;gap:10px;cursor:pointer;flex-shrink:0}
+        .logo-hex{width:34px;height:34px;background:linear-gradient(135deg,var(--teal),var(--gold));clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;color:#080e1c;animation:glow 3s ease-in-out infinite}
+        .logo-name{font-family:var(--head);font-size:17px;font-weight:800}
+        .logo-name span{color:var(--teal)}
+        .logo-sub{font-size:8px;font-family:var(--mono);color:var(--txt3);letter-spacing:3px;margin-bottom:1px;align-self:flex-end}
+        .nsp{flex:1}
+        .live-pill{display:flex;align-items:center;gap:5px;padding:5px 11px;background:var(--teal-g);border:1px solid rgba(0,224,192,.25);border-radius:20px}
+        .ld{width:7px;height:7px;border-radius:50%;background:var(--teal);animation:pulse 1.5s ease-in-out infinite;flex-shrink:0}
+        .live-txt{font-family:var(--mono);font-size:9px;color:var(--teal);letter-spacing:2px;font-weight:700}
+        #nav-online{font-family:var(--mono);font-size:11px;color:var(--txt3)}
+
+        /* ── TICKER ── */
+        #ticker{height:30px;background:var(--bg2);border-bottom:1px solid var(--border);overflow:hidden;display:flex;align-items:center;position:relative}
+        #ticker::before{content:'';position:absolute;left:0;top:0;bottom:0;width:40px;background:linear-gradient(90deg,var(--bg2),transparent);z-index:1}
+        #ticker::after{content:'';position:absolute;right:0;top:0;bottom:0;width:40px;background:linear-gradient(270deg,var(--bg2),transparent);z-index:1}
+        .ticker-track{display:flex;animation:scrollX 40s linear infinite;white-space:nowrap}
+        .tick{display:inline-flex;align-items:center;gap:7px;padding:0 24px;font-size:11px;color:var(--txt2);font-family:var(--mono)}
+        .tick-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+
+        /* ── BOTTOM NAV ── */
+        #bnav{position:fixed;bottom:0;left:0;right:0;height:var(--bnav);background:rgba(8,14,28,.98);border-top:1px solid var(--border);z-index:9000;display:grid;grid-template-columns:repeat(5,1fr);backdrop-filter:blur(16px)}
+        .bn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;color:var(--txt3);font-size:10px;font-weight:600;transition:color .2s;padding:6px 2px;background:transparent;border:none;font-family:var(--body);position:relative}
+        .bn.on{color:var(--teal)}
+        .bn-icon{font-size:20px;position:relative}
+        .bn-bar{position:absolute;top:0;left:20%;right:20%;height:2px;background:var(--teal);border-radius:0 0 2px 2px;opacity:0;transition:opacity .2s}
+        .bn.on .bn-bar{opacity:1}
+        .bn-badge{position:absolute;top:2px;right:calc(50% - 18px);min-width:16px;height:16px;background:var(--red);border-radius:8px;border:2px solid var(--bg);font-size:9px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;padding:0 3px}
+
+        /* ── CONTENT WRAP ── */
+        .content{padding-top:calc(var(--nav) + 30px);padding-bottom:calc(var(--bnav) + 8px);min-height:100vh;position:relative;z-index:1}
+
+        /* ── PAGES ── */
+        .pg{display:none}
+        .pg.on{display:block;animation:up .3s ease}
+
+        /* ── HERO ── */
+        .hero{background:linear-gradient(160deg,var(--bg2) 0%,var(--bg3) 70%);padding:28px 18px 22px;border-bottom:1px solid var(--border);position:relative;overflow:hidden}
+        .hero::after{content:'⬡';position:absolute;right:-30px;top:-30px;font-size:160px;color:rgba(0,224,192,.04);pointer-events:none;font-weight:900}
+        .hero-tag{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;background:var(--gold-g);border:1px solid rgba(245,200,66,.22);border-radius:20px;font-size:9px;font-family:var(--mono);color:var(--gold);letter-spacing:1.5px;margin-bottom:12px}
+        .hero-h{font-family:var(--head);font-size:clamp(20px,5vw,28px);font-weight:800;line-height:1.2;margin-bottom:8px}
+        .hero-h em{color:var(--teal);font-style:normal}
+        .hero-p{font-size:13px;color:var(--txt2);line-height:1.7;margin-bottom:18px;max-width:460px}
+        .hero-stats{display:flex;gap:0;overflow-x:auto}
+        .hero-stats::-webkit-scrollbar{display:none}
+        .hs{text-align:center;padding:10px 16px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-right:none;flex-shrink:0}
+        .hs:first-child{border-radius:var(--r2) 0 0 var(--r2)}
+        .hs:last-child{border-right:1px solid var(--border);border-radius:0 var(--r2) var(--r2) 0}
+        .hs-n{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--teal);display:block}
+        .hs-l{font-size:9px;color:var(--txt3);text-transform:uppercase;letter-spacing:1px;display:block;margin-top:2px}
+
+        /* ── MAP ── */
+        #map{width:100%;height:260px}
+        .map-legend{position:absolute;bottom:12px;right:12px;background:rgba(8,14,28,.92);border:1px solid var(--border);border-radius:var(--r2);padding:10px 13px;z-index:1000;backdrop-filter:blur(8px)}
+        .leg-item{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--txt2);margin-bottom:5px}
+        .leg-item:last-child{margin:0}
+        .leg-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+
+        /* ── CONTROLS ── */
+        .ctrls{background:var(--bg2);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;flex-direction:column;gap:8px}
+        .search-wrap{position:relative}
+        .search-wrap input{padding-left:36px;border-radius:20px;font-size:13px}
+        .si{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:14px;pointer-events:none}
+        .chips{display:flex;gap:6px;overflow-x:auto}
+        .chips::-webkit-scrollbar{display:none}
+        .chip{padding:6px 13px;border-radius:20px;font-size:12px;font-weight:600;border:1.5px solid var(--border);color:var(--txt2);background:transparent;white-space:nowrap;cursor:pointer;transition:all .2s;flex-shrink:0;font-family:var(--body)}
+        .chip.on{border-color:var(--teal);color:var(--teal);background:var(--teal-g)}
+
+        /* ── VENUE CARDS ── */
+        .v-feed{display:flex;flex-direction:column}
+        .vc{background:var(--bg2);border-bottom:1px solid var(--border);cursor:pointer;transition:background .18s;overflow:hidden;animation:up .3s ease}
+        .vc:active{background:var(--bg3)}
+        .vc-img-wrap{position:relative;overflow:hidden}
+        .vc-img{width:100%;height:170px;object-fit:cover;display:block;transition:transform .4s}
+        .vc:hover .vc-img{transform:scale(1.04)}
+        .vc-img-overlay{position:absolute;inset:0;background:linear-gradient(to bottom,transparent 35%,rgba(8,14,28,.92));display:flex;align-items:flex-end;padding:12px}
+        .vc-live-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;background:rgba(0,224,192,.15);border:1px solid rgba(0,224,192,.4);border-radius:20px;font-size:9px;font-family:var(--mono);color:var(--teal);letter-spacing:1px}
+        .vc-body{padding:14px 14px 12px}
+        .vc-r1{display:flex;align-items:flex-start;gap:10px;margin-bottom:8px}
+        .vc-icon{font-size:22px;flex-shrink:0;margin-top:1px}
+        .vc-name{font-size:14px;font-weight:700;line-height:1.3;margin-bottom:2px;font-family:var(--head)}
+        .vc-area{font-size:11px;color:var(--txt3);font-family:var(--mono)}
+        .vc-badge{padding:3px 10px;border-radius:20px;font-size:10px;font-weight:700;white-space:nowrap;flex-shrink:0;margin-top:2px}
+        .vc-bar-row{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+        .vc-bar-bg{flex:1;height:5px;background:var(--bg4);border-radius:3px;overflow:hidden}
+        .vc-bar-fill{height:100%;border-radius:3px;transition:width .8s ease}
+        .vc-bar-num{font-family:var(--mono);font-size:11px;font-weight:700;white-space:nowrap}
+        .vc-meta{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:9px}
+        .vc-meta span{font-size:11px;color:var(--txt2)}
+        .vc-tags{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px}
+        .tag{padding:2px 8px;background:var(--bg3);border:1px solid var(--border);border-radius:20px;font-size:10px;color:var(--txt3)}
+        .vc-btns{display:flex;gap:7px}
+        .btn-p{flex:1;padding:10px;background:var(--teal);color:#080e1c;border-radius:var(--r2);font-size:13px;font-weight:700;transition:all .2s;font-family:var(--body)}
+        .btn-p:active{background:var(--teal2);transform:scale(.98)}
+        .btn-s{padding:10px 12px;background:transparent;border:1.5px solid var(--border);color:var(--txt2);border-radius:var(--r2);font-size:13px;font-weight:600;transition:all .2s;font-family:var(--body)}
+        .btn-s:active{background:var(--bg3)}
+
+        /* ── VENUE PAGE ── */
+        .vp-back{display:flex;align-items:center;gap:6px;padding:12px 16px;font-size:13px;color:var(--txt2);cursor:pointer;border-bottom:1px solid var(--border);background:var(--bg2)}
+        .vp-back:active{background:var(--bg3)}
+        .vp-main-img{width:100%;height:220px;object-fit:cover;display:block}
+        .gallery{display:flex;gap:6px;padding:10px 16px;overflow-x:auto;background:var(--bg2);border-bottom:1px solid var(--border)}
+        .gallery::-webkit-scrollbar{display:none}
+        .gimg{width:80px;height:56px;object-fit:cover;border-radius:6px;flex-shrink:0;cursor:pointer;border:2px solid transparent;transition:all .2s}
+        .gimg.act{border-color:var(--teal);opacity:1}
+        .gimg:not(.act){opacity:.6}
+        .vp-info{padding:14px 16px;background:var(--bg2);border-bottom:1px solid var(--border)}
+        .vp-name{font-family:var(--head);font-size:20px;font-weight:800;margin-bottom:4px}
+        .vp-addr{font-size:11px;color:var(--txt3);font-family:var(--mono);margin-bottom:10px}
+        .vp-actions{display:flex;gap:8px;flex-wrap:wrap}
+        .vp-stats-grid{display:grid;grid-template-columns:repeat(4,1fr);background:var(--border)}
+        .vs{background:var(--bg2);padding:12px 6px;text-align:center;border-right:1px solid var(--border)}
+        .vs:last-child{border-right:none}
+        .vs-n{font-family:var(--mono);font-size:17px;font-weight:700}
+        .vs-l{font-size:9px;color:var(--txt3);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+        .occ-bar{height:4px;background:var(--bg3)}
+        .occ-fill{height:100%;transition:width 1s ease}
+
+        /* CROWD CHART */
+        .crowd{padding:14px 16px;background:var(--bg2);border-bottom:1px solid var(--border)}
+        .sec-h{font-size:13px;font-weight:700;color:var(--txt2);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+        .crowd-bars{display:flex;align-items:flex-end;gap:4px;height:60px;margin-bottom:5px}
+        .cb{flex:1;border-radius:3px 3px 0 0;min-height:4px;cursor:pointer;transition:height .5s ease}
+        .cb.now-h{outline:2px solid var(--gold);outline-offset:2px}
+        .crowd-lbels{display:flex;gap:4px}
+        .cl{flex:1;text-align:center;font-size:9px;font-family:var(--mono);color:var(--txt3)}
+
+        /* FLOOR PLAN */
+        .floor-sec{padding:16px;background:var(--bg)}
+        .floor-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+        .s-grid{display:grid;gap:7px;padding:18px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);margin-bottom:10px}
+        .seat{aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;border:2px solid;background:var(--bg4);position:relative;transition:transform .12s,box-shadow .12s}
+        .seat:active{transform:scale(.88)}
+        .seat.pop{animation:pop .4s ease}
+        .seat-dot{width:36%;height:36%;border-radius:50%}
+        .pwr{position:absolute;top:-6px;right:-6px;font-size:8px;background:var(--bg);border-radius:50%;width:15px;height:15px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border)}
+        .entrance{text-align:center;font-size:9px;color:var(--txt3);font-family:var(--mono);letter-spacing:2px;padding:4px 0 14px}
+        .legend-r{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+        .leg2{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--txt2)}
+        .leg2-dot{width:9px;height:9px;border-radius:50%}
+
+        /* WHO'S HERE */
+        .whos{padding:0 16px 16px;background:var(--bg)}
+        .who-item{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);margin-bottom:6px}
+        .who-av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#080e1c;flex-shrink:0}
+
+        /* REVIEWS */
+        .reviews{padding:16px;border-top:1px solid var(--border);background:var(--bg)}
+        .rev-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);padding:13px;margin-bottom:8px}
+        .rev-hdr{display:flex;align-items:center;gap:9px;margin-bottom:7px}
+        .rev-av{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#080e1c;flex-shrink:0}
+        .rev-name{font-size:13px;font-weight:600}
+        .rev-time{font-size:10px;color:var(--txt3);font-family:var(--mono)}
+        .rev-stars{font-size:11px;margin-bottom:5px}
+        .rev-txt{font-size:12px;color:var(--txt2);line-height:1.6}
+        .rev-form{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:14px;margin-bottom:8px}
+        .star-row{display:flex;gap:4px;margin:8px 0}
+        .star-b{font-size:24px;cursor:pointer;background:none;border:none;padding:3px;transition:transform .15s}
+        .star-b:active{transform:scale(1.4)}
+
+        /* ── SEAT SHEET ── */
+        #seat-sh{position:fixed;bottom:0;left:0;right:0;background:var(--bg2);border-top:2px solid var(--border);border-radius:20px 20px 0 0;z-index:9800;transform:translateY(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);padding-bottom:env(safe-area-inset-bottom,6px)}
+        #seat-sh.op{transform:translateY(0)}
+        .sh-handle{width:40px;height:4px;background:var(--border);border-radius:2px;margin:12px auto 0}
+        .sh-x{position:absolute;top:11px;right:14px;width:30px;height:30px;border-radius:50%;background:var(--bg3);border:1px solid var(--border);color:var(--txt2);font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+        .sh-body{padding:14px 18px 18px}
+        .sh-row{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--border);font-size:13px;color:var(--txt2)}
+        .sh-row:last-child{border:none}
+        #sh-ov{position:fixed;inset:0;z-index:9799;display:none}
+
+        /* ── CHATBOX ── */
+        #chat-fab{position:fixed;bottom:calc(var(--bnav) + 14px);right:14px;width:50px;height:50px;background:linear-gradient(135deg,var(--teal),var(--gold));border-radius:50%;z-index:8900;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;box-shadow:0 4px 24px rgba(0,224,192,.4);border:none;transition:transform .2s}
+        #chat-fab:active{transform:scale(.9)}
+        #chat-fab .fab-badge{position:absolute;top:-2px;right:-2px;width:16px;height:16px;background:var(--red);border-radius:50%;border:2px solid var(--bg);font-size:9px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff}
+        #chatbox{position:fixed;bottom:calc(var(--bnav) + 74px);right:12px;left:12px;max-width:360px;margin-left:auto;height:440px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);z-index:8800;display:none;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.7);animation:up .3s ease}
+        #chatbox.op{display:flex}
+        .chat-hdr{display:flex;align-items:center;gap:10px;padding:12px 14px;background:linear-gradient(90deg,var(--bg3),var(--bg4));border-bottom:1px solid var(--border);border-radius:var(--r) var(--r) 0 0}
+        .chat-av{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--teal),var(--gold));display:flex;align-items:center;justify-content:center;font-size:14px}
+        .chat-title-txt{font-size:13px;font-weight:700;flex:1}
+        .chat-sub{font-size:10px;color:var(--teal);font-family:var(--mono)}
+        .chat-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+        .msg{max-width:82%;padding:9px 13px;border-radius:14px;font-size:13px;line-height:1.5;animation:up .2s ease}
+        .msg.bot{background:var(--bg3);border:1px solid var(--border);align-self:flex-start}
+        .msg.usr{background:linear-gradient(135deg,var(--teal),var(--teal2));color:#080e1c;align-self:flex-end;font-weight:600}
+        .typing{display:flex;gap:4px;padding:9px 13px;background:var(--bg3);border:1px solid var(--border);border-radius:14px;width:fit-content;align-self:flex-start}
+        .tdot{width:6px;height:6px;border-radius:50%;background:var(--txt3);animation:pulse .8s ease-in-out infinite}
+        .tdot:nth-child(2){animation-delay:.2s}
+        .tdot:nth-child(3){animation-delay:.4s}
+        .chat-qs{padding:7px 12px;display:flex;gap:5px;overflow-x:auto;border-top:1px solid var(--border)}
+        .chat-qs::-webkit-scrollbar{display:none}
+        .qbtn{padding:5px 11px;background:var(--bg3);border:1px solid var(--border);color:var(--teal);border-radius:20px;font-size:11px;white-space:nowrap;cursor:pointer;flex-shrink:0;font-family:var(--body);transition:all .2s}
+        .qbtn:active{background:var(--teal-g);border-color:var(--teal)}
+        .chat-inp-row{display:flex;gap:7px;padding:9px 12px;border-top:1px solid var(--border)}
+        .chat-in{border-radius:20px;padding:9px 13px;font-size:13px}
+        .chat-send{width:36px;height:36px;background:var(--teal);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;color:#080e1c;font-weight:700;border:none;cursor:pointer;transition:all .2s}
+        .chat-send:active{transform:scale(.9)}
+
+        /* ── AUTH ── */
+        .auth-wrap{max-width:440px;margin:0 auto;padding:20px 16px}
+        .auth-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:26px 22px;animation:slideUp .3s ease;position:relative;overflow:hidden}
+        .auth-card::before{content:'';position:absolute;top:-80px;right:-80px;width:240px;height:240px;background:radial-gradient(circle,rgba(0,224,192,.05),transparent 70%);pointer-events:none}
+        .atabs{display:flex;background:var(--bg3);border-radius:var(--r2);padding:4px;margin-bottom:22px}
+        .atab{flex:1;padding:10px;background:transparent;color:var(--txt2);border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .2s;font-family:var(--body)}
+        .atab.on{background:var(--bg4);color:var(--teal)}
+        .astep{display:none}
+        .astep.on{display:block}
+        .fl{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
+        .fl label{font-size:11px;font-weight:700;color:var(--txt2);text-transform:uppercase;letter-spacing:.8px}
+        .fl-hint{font-size:11px;color:var(--txt3)}
+        .ph-row{display:flex;gap:7px}
+        .cc-in{width:68px;flex-shrink:0;text-align:center;font-family:var(--mono)}
+        .otp-row{display:flex;gap:7px;justify-content:center;margin:16px 0}
+        .od{width:46px;height:54px;text-align:center;font-size:22px;font-weight:700;font-family:var(--mono);border-radius:var(--r2);flex-shrink:0}
+        .err-box{padding:10px 13px;background:rgba(255,77,109,.1);border:1px solid rgba(255,77,109,.3);border-radius:var(--r2);font-size:13px;color:var(--red);margin-bottom:13px;display:none}
+        .pbtn{width:100%;padding:13px;background:linear-gradient(135deg,var(--teal),var(--teal2));color:#080e1c;border-radius:var(--r2);font-size:15px;font-weight:700;cursor:pointer;border:none;transition:all .2s;font-family:var(--body);margin-top:4px}
+        .pbtn:active{opacity:.85;transform:scale(.98)}
+        .sbtn{width:100%;padding:12px;background:transparent;border:1.5px solid var(--border);color:var(--txt2);border-radius:var(--r2);font-size:13px;font-weight:600;cursor:pointer;font-family:var(--body)}
+
+        /* ── DASHBOARD ── */
+        .dash-wrap{padding:16px;max-width:600px;margin:0 auto}
+        .dash-hero{display:flex;align-items:center;justify-content:space-between;padding:18px;background:linear-gradient(135deg,var(--bg3),var(--bg4));border:1px solid var(--border);border-radius:var(--r);margin-bottom:16px}
+        .dash-av{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#080e1c;flex-shrink:0}
+        .d3g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+        .dstat{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:13px 8px;text-align:center}
+        .dstat-n{font-family:var(--mono);font-size:22px;font-weight:700;margin-bottom:3px}
+        .dstat-l{font-size:9px;color:var(--txt3);text-transform:uppercase;letter-spacing:.8px}
+        .dcard{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:16px;margin-bottom:12px}
+        .dcard-h{font-size:13px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+        .fav-item{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);padding:12px;margin-bottom:7px;overflow:hidden}
+        .fav-img{width:100%;height:80px;object-fit:cover;border-radius:6px;margin-bottom:9px;display:block}
+        .chart-bars{display:flex;align-items:flex-end;gap:5px;height:60px;margin-bottom:5px}
+        .ch-bar{flex:1;border-radius:3px 3px 0 0;min-height:4px;transition:height .7s ease}
+        .ch-labels{display:flex;gap:5px}
+        .ch-l{flex:1;text-align:center;font-size:9px;font-family:var(--mono);color:var(--txt3)}
+        .tog-row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--border)}
+        .tog-row:last-child{border:none}
+        .tog{width:44px;height:24px;border-radius:12px;position:relative;cursor:pointer;transition:background .3s;flex-shrink:0}
+        .tog-t{position:absolute;top:3px;width:18px;height:18px;border-radius:50%;transition:left .3s}
+        .notif-row{display:flex;gap:9px;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;align-items:flex-start}
+        .notif-row:last-child{border:none}
+
+        /* ── ABOUT ── */
+        .about-wrap{padding:18px 16px;max-width:700px;margin:0 auto}
+        .about-hero{text-align:center;padding:28px 16px 22px;background:linear-gradient(180deg,var(--bg3),transparent);border-radius:var(--r);margin-bottom:16px;position:relative;overflow:hidden}
+        .about-hero::before{content:'⬡';position:absolute;font-size:200px;color:rgba(0,224,192,.03);top:-30px;left:50%;transform:translateX(-50%);pointer-events:none}
+        .ah1{font-family:var(--head);font-size:24px;font-weight:800;margin-bottom:10px}
+        .acard{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:18px;margin-bottom:12px}
+        .acard-h{font-size:14px;font-weight:700;margin-bottom:13px;display:flex;align-items:center;gap:7px}
+        .tech-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+        .tc{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);padding:13px}
+        .tc-ico{font-size:22px;margin-bottom:7px}
+        .tc-h{font-size:12px;font-weight:700;margin-bottom:5px}
+        .tc-p{font-size:11px;color:var(--txt2);line-height:1.6}
+        .prv-row{display:flex;gap:9px;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px;color:var(--txt2)}
+        .sdg-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+        .sdg-c{display:flex;gap:11px;background:var(--bg3);border-radius:var(--r2);padding:13px;border:1px solid}
+        .sdg-n{width:34px;height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;color:#fff;flex-shrink:0}
+        .stack-g{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+        .sk{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);padding:11px}
+        .sk-l{font-size:9px;font-family:var(--mono);color:var(--teal);letter-spacing:2px;text-transform:uppercase;margin-bottom:7px}
+        .sk-i{font-size:12px;color:var(--txt2);padding:3px 0;border-bottom:1px solid var(--border)}
+        .sk-i:last-child{border:none}
+        .info-pill{display:inline-flex;padding:4px 11px;background:var(--teal-g);border:1px solid rgba(0,224,192,.25);border-radius:20px;font-size:10px;color:var(--teal);font-family:var(--mono);letter-spacing:1px}
+
+        /* ── SHEET MODALS ── */
+        .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:9600;display:none;align-items:flex-end;backdrop-filter:blur(8px)}
+        .modal-bg.op{display:flex}
+        .modal-sheet{width:100%;background:var(--bg2);border-top:2px solid var(--border);border-radius:22px 22px 0 0;padding:22px 20px;animation:slideUp .3s ease;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+        .modal-h{font-family:var(--head);font-size:18px;font-weight:800;text-align:center;margin-bottom:8px}
+        .modal-p{font-size:13px;color:var(--txt2);text-align:center;margin-bottom:20px;line-height:1.6}
+        .share-item{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--border);cursor:pointer;font-size:14px;transition:color .2s}
+        .share-item:last-child{border:none}
+        .share-item:active{color:var(--teal)}
+        .share-ico{width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px}
+
+        /* ── TOASTS ── */
+        #toasts{position:fixed;top:70px;right:12px;z-index:99999;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none}
+        .tst{padding:10px 15px;border-radius:11px;font-size:13px;font-weight:600;animation:notifIn .3s ease;display:flex;align-items:center;gap:7px;max-width:300px}
+        .tst.ok{background:#082518;border:1px solid var(--teal);color:var(--teal)}
+        .tst.err{background:#250811;border:1px solid var(--red);color:var(--red)}
+        .tst.info{background:var(--bg4);border:1px solid var(--border);color:var(--txt2)}
+
+        /* ── SPINNER ── */
+        .spin{width:30px;height:30px;border:3px solid var(--border);border-top-color:var(--teal);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto}
+        .empty{text-align:center;padding:26px;color:var(--txt3)}
+
+        @media(min-width:480px){.stack-g{grid-template-columns:repeat(4,1fr)}}
+        @media(max-width:350px){
+          .vp-stats-grid{grid-template-columns:repeat(2,1fr)}
+          .tech-g,.sdg-g{grid-template-columns:1fr}
+        }
+    </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav id="nav">
+    <div class="logo" onclick="go('home')">
+        <div class="logo-hex">S</div>
+        <div>
+            <div class="logo-name">Smart<span>Seat</span></div>
+        </div>
+        <div class="logo-sub">SUBANG</div>
+    </div>
+    <div class="nsp"></div>
+    <div id="nav-online" class="nav-online">247 online</div>
+    <div class="live-pill"><div class="ld"></div><div class="live-txt">LIVE</div></div>
+</nav>
+
+<!-- TICKER -->
+<div id="ticker">
+    <div class="ticker-track" id="ticker-track"></div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div id="bnav">
+    <button class="bn on" id="bn-home" onclick="go('home')"><div class="bn-bar"></div><div class="bn-icon">🗺️</div>Map</button>
+    <button class="bn" id="bn-venue" onclick="go('venue')" style="display:none"><div class="bn-bar"></div><div class="bn-icon">🏢</div>Floor Plan</button>
+    <button class="bn" id="bn-about" onclick="go('about')"><div class="bn-bar"></div><div class="bn-icon">ℹ️</div>About</button>
+    <button class="bn" id="bn-dash" onclick="go('dashboard')"><div class="bn-bar"></div><div class="bn-icon">📊</div>My Space</button>
+    <button class="bn" id="bn-auth" onclick="go('auth')"><div class="bn-bar"></div><div class="bn-icon">👤</div><span id="bn-auth-txt">Sign In</span></button>
+</div>
+
+<!-- TOASTS -->
+<div id="toasts"></div>
+
+<!-- SEAT OVERLAY -->
+<div id="sh-ov" onclick="closeSeat()"></div>
+
+<!-- SEAT SHEET -->
+<div id="seat-sh">
+    <div class="sh-handle"></div>
+    <button class="sh-x" onclick="closeSeat()">✕</button>
+    <div class="sh-body" id="sh-body"></div>
+</div>
+
+<!-- LOGOUT MODAL -->
+<div class="modal-bg" id="logout-modal">
+    <div class="modal-sheet">
+        <div style="font-size:28px;text-align:center;margin-bottom:10px">👋</div>
+        <div class="modal-h">Sign out?</div>
+        <div class="modal-p">You'll need to verify your phone number again to sign back in.</div>
+        <button onclick="doLogout()" style="width:100%;padding:13px;background:rgba(255,77,109,.12);border:1.5px solid var(--red);color:var(--red);border-radius:var(--r2);font-size:14px;font-weight:700;margin-bottom:9px;font-family:var(--body)">Yes, Sign Out</button>
+        <button onclick="closeModal('logout-modal')" style="width:100%;padding:12px;background:var(--bg3);border:1.5px solid var(--border);color:var(--txt2);border-radius:var(--r2);font-size:14px;font-weight:600;font-family:var(--body)">Cancel</button>
+    </div>
+</div>
+
+<!-- SHARE MODAL -->
+<div class="modal-bg" id="share-modal">
+    <div class="modal-sheet">
+        <div class="modal-h">Share this venue</div>
+        <div class="share-item" onclick="doShare('copy')"><div class="share-ico" style="background:var(--bg4)">🔗</div>Copy Link</div>
+        <div class="share-item" onclick="doShare('whatsapp')"><div class="share-ico" style="background:#0f2a0f">💬</div>WhatsApp</div>
+        <div class="share-item" onclick="doShare('telegram')"><div class="share-ico" style="background:#0a1e2e">✈️</div>Telegram</div>
+        <div class="share-item" onclick="doShare('instagram')"><div class="share-ico" style="background:#2a1028">📸</div>Instagram Story</div>
+        <button onclick="closeModal('share-modal')" style="width:100%;padding:12px;background:var(--bg3);border:1.5px solid var(--border);color:var(--txt2);border-radius:var(--r2);font-size:14px;font-weight:600;font-family:var(--body);margin-top:10px">Cancel</button>
+    </div>
+</div>
+
+<!-- CHAT FAB -->
+<button id="chat-fab" onclick="toggleChat()">💬<div class="fab-badge" id="fab-badge">3</div></button>
+
+<!-- CHATBOX -->
+<div id="chatbox">
+    <div class="chat-hdr">
+        <div class="chat-av">🤖</div>
+        <div><div class="chat-title-txt">SmartSeat Assistant</div><div class="chat-sub">Online · replies instantly</div></div>
+        <button onclick="toggleChat()" style="background:none;border:none;color:var(--txt2);font-size:18px;cursor:pointer;padding:4px">✕</button>
+    </div>
+    <div class="chat-msgs" id="chat-msgs"></div>
+    <div class="chat-qs">
+        <button class="qbtn" onclick="qMsg('Most seats free right now?')">Most seats?</button>
+        <button class="qbtn" onclick="qMsg('Which venues have power outlets?')">Power outlets?</button>
+        <button class="qbtn" onclick="qMsg('Opening hours?')">Hours?</button>
+        <button class="qbtn" onclick="qMsg('Best quiet study spot?')">Quiet spots?</button>
+        <button class="qbtn" onclick="qMsg('Is there WiFi?')">WiFi?</button>
+    </div>
+    <div class="chat-inp-row">
+        <input class="chat-in" id="chat-in" placeholder="Ask anything…" onkeydown="if(event.key==='Enter')sendMsg()"/>
+        <button class="chat-send" onclick="sendMsg()">→</button>
+    </div>
+</div>
+
+<!-- ════ CONTENT ════ -->
+<div class="content">
+
+    <!-- HOME PAGE -->
+    <div id="home-pg" class="pg on">
+        <div class="hero">
+            <div class="hero-tag"><span class="ld" style="width:5px;height:5px"></span>REAL-TIME SEAT TRACKER</div>
+            <h1 class="hero-h">Find your perfect<br><em>study spot</em> now</h1>
+            <p class="hero-p">Live seat availability across Subang Jaya's top study venues. Know before you go.</p>
+            <div class="hero-stats">
+                <div class="hs"><span class="hs-n" id="hs-free">--</span><span class="hs-l">Seats Free</span></div>
+                <div class="hs"><span class="hs-n">6</span><span class="hs-l">Venues</span></div>
+                <div class="hs"><span class="hs-n" id="hs-pow">--</span><span class="hs-l">Powered</span></div>
+                <div class="hs"><span class="hs-n" id="hs-users">247</span><span class="hs-l">Online</span></div>
+            </div>
+        </div>
+        <div style="position:relative">
+            <div id="map"></div>
+            <div class="map-legend">
+                <div class="leg-item"><div class="leg-dot" style="background:#00e0c0"></div>Available</div>
+                <div class="leg-item"><div class="leg-dot" style="background:#ffab40"></div>Limited</div>
+                <div class="leg-item"><div class="leg-dot" style="background:#ff4d6d"></div>Full</div>
+            </div>
+        </div>
+        <div class="ctrls">
+            <div class="search-wrap"><span class="si">🔍</span><input id="srch" placeholder="Search venues or areas…" oninput="renderList()"/></div>
+            <div class="chips">
+                <button class="chip on" data-f="all" onclick="setF('all')">All Venues</button>
+                <button class="chip" data-f="cafe" onclick="setF('cafe')">☕ Cafe</button>
+                <button class="chip" data-f="library" onclick="setF('library')">📚 Library</button>
+                <button class="chip" data-f="coworking" onclick="setF('coworking')">💼 Coworking</button>
+            </div>
+        </div>
+        <div class="v-feed" id="v-feed"></div>
+    </div>
+
+    <!-- VENUE PAGE -->
+    <div id="venue-pg" class="pg">
+        <div class="vp-back" onclick="go('home')">← Back to Map</div>
+        <div id="vp-main-wrap" style="position:relative">
+            <img id="vp-main-img" class="vp-main-img" src="" alt=""/>
+            <div style="position:absolute;inset:0;background:linear-gradient(to bottom,transparent 45%,rgba(8,14,28,.95));display:flex;align-items:flex-end;padding:14px;pointer-events:none">
+                <div><div id="vp-ov-name" style="font-family:var(--head);font-size:20px;font-weight:800;text-shadow:0 2px 8px rgba(0,0,0,.8)"></div><div id="vp-ov-area" style="font-size:11px;color:var(--teal);font-family:var(--mono)"></div></div>
+            </div>
+        </div>
+        <div class="gallery" id="vp-gallery"></div>
+        <div class="vp-info">
+            <div class="vp-addr" id="vp-addr"></div>
+            <div class="vp-actions">
+                <button class="btn-s" id="vp-fav-btn" onclick="toggleFav()">♡ Save</button>
+                <button class="btn-s" onclick="openModal('share-modal')">↗ Share</button>
+                <div class="info-pill" id="vp-type-pill" style="align-self:center"></div>
+            </div>
+        </div>
+        <div class="vp-stats-grid">
+            <div class="vs"><div class="vs-n" id="vp-free" style="color:var(--teal)">0</div><div class="vs-l">Available</div></div>
+            <div class="vs"><div class="vs-n" id="vp-occ" style="color:var(--red)">0</div><div class="vs-l">Occupied</div></div>
+            <div class="vs"><div class="vs-n" id="vp-pow" style="color:var(--amber)">0</div><div class="vs-l">Free+⚡</div></div>
+            <div class="vs"><div class="vs-n" id="vp-pct">0%</div><div class="vs-l">Occupancy</div></div>
+        </div>
+        <div class="occ-bar"><div class="occ-fill" id="occ-fill"></div></div>
+        <div id="vp-tags" style="padding:10px 16px;display:flex;gap:5px;flex-wrap:wrap;background:var(--bg2);border-bottom:1px solid var(--border)"></div>
+
+        <!-- Crowd chart -->
+        <div class="crowd">
+            <div class="sec-h">📈 Crowd Forecast — Today</div>
+            <div class="crowd-bars" id="crowd-bars"></div>
+            <div class="crowd-lbels" id="crowd-lbls"></div>
+            <p style="font-size:10px;color:var(--txt3);margin-top:6px">Gold outline = current hour. Based on historical sensor data.</p>
+        </div>
+
+        <!-- Floor plan -->
+        <div class="floor-sec">
+            <div class="floor-hdr">
+                <div style="font-size:14px;font-weight:700">Floor Plan</div>
+                <div class="chips" id="sf-chips">
+                    <button class="chip on" data-sf="all" onclick="setSF('all')">All</button>
+                    <button class="chip" data-sf="available" onclick="setSF('available')">Free</button>
+                    <button class="chip" data-sf="occupied" onclick="setSF('occupied')">Busy</button>
+                    <button class="chip" data-sf="powered" onclick="setSF('powered')">⚡ Power</button>
+                </div>
+            </div>
+            <div class="s-grid" id="s-grid"></div>
+            <div class="entrance">▲ ENTRANCE</div>
+            <div class="legend-r">
+                <div class="leg2"><div class="leg2-dot" style="background:var(--teal)"></div>Available</div>
+                <div class="leg2"><div class="leg2-dot" style="background:var(--red)"></div>Occupied</div>
+                <div class="leg2"><div class="leg2-dot" style="background:var(--amber)"></div>Reserved</div>
+                <div class="leg2"><span>⚡</span> Power Outlet</div>
+            </div>
+        </div>
+
+        <!-- Who's here -->
+        <div class="whos">
+            <div class="sec-h">👥 Studying here right now</div>
+            <div id="whos-list"></div>
+        </div>
+
+        <!-- Reviews -->
+        <div class="reviews">
+            <div class="sec-h">⭐ Reviews</div>
+            <div id="rev-list"></div>
+            <div class="rev-form">
+                <div style="font-size:13px;font-weight:700;margin-bottom:8px">Write a Review</div>
+                <div class="star-row" id="star-row">
+                    <button class="star-b" onclick="setStar(1)">⭐</button>
+                    <button class="star-b" onclick="setStar(2)">⭐</button>
+                    <button class="star-b" onclick="setStar(3)">⭐</button>
+                    <button class="star-b" onclick="setStar(4)">⭐</button>
+                    <button class="star-b" onclick="setStar(5)">⭐</button>
+                </div>
+                <textarea id="rev-in" rows="2" placeholder="Share your experience…" style="margin-bottom:9px;resize:none;border-radius:var(--r2)"></textarea>
+                <button onclick="submitRev()" class="pbtn" style="padding:10px;font-size:13px">Post Review</button>
+            </div>
+        </div>
+
+        <!-- How it works -->
+        <div style="padding:16px;background:var(--bg2);border-top:1px solid var(--border)">
+            <div class="sec-h">⚙️ How SmartSeat Works</div>
+            <div style="display:flex;flex-direction:column;gap:10px">
+                <div style="display:flex;gap:10px;font-size:12px;color:var(--txt2);line-height:1.5"><span style="font-family:var(--mono);color:var(--teal);font-size:10px;flex-shrink:0;padding-top:1px">01</span><span><strong style="color:var(--txt)">IoT Smart Plugs</strong> measure actual current draw in mA — not just whether a cable is plugged in. Prevents false "occupied" status from reserved cables.</span></div>
+                <div style="display:flex;gap:10px;font-size:12px;color:var(--txt2);line-height:1.5"><span style="font-family:var(--mono);color:var(--teal);font-size:10px;flex-shrink:0;padding-top:1px">02</span><span><strong style="color:var(--txt)">Edge AI Vision</strong> on Raspberry Pi uses OpenCV locally — only a true/false presence signal is sent to the server. No photos or video ever uploaded.</span></div>
+                <div style="display:flex;gap:10px;font-size:12px;color:var(--txt2);line-height:1.5"><span style="font-family:var(--mono);color:var(--teal);font-size:10px;flex-shrink:0;padding-top:1px">03</span><span><strong style="color:var(--txt)">WebSocket Push</strong> via Socket.IO sends seat changes to your browser the instant they happen — no page refresh needed.</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AUTH PAGE -->
+    <div id="auth-pg" class="pg">
+        <div class="auth-wrap">
+            <div class="auth-card">
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:22px;cursor:pointer" onclick="go('home')">
+                    <div class="logo-hex">S</div>
+                    <span style="font-family:var(--head);font-size:16px;font-weight:800">Smart<span style="color:var(--teal)">Seat</span></span>
+                </div>
+                <div class="atabs">
+                    <button class="atab on" id="at-li" onclick="setMode('login')">Sign In</button>
+                    <button class="atab" id="at-re" onclick="setMode('register')">Register</button>
+                </div>
+                <!-- Step: phone -->
+                <div class="astep on" id="as-ph">
+                    <div id="ai-li"><h2 style="font-family:var(--head);font-size:18px;margin-bottom:5px">Welcome back</h2><p style="font-size:13px;color:var(--txt2);margin-bottom:18px">Sign in with your registered phone number.</p></div>
+                    <div id="ai-re" style="display:none"><h2 style="font-family:var(--head);font-size:18px;margin-bottom:5px">Create account</h2><p style="font-size:13px;color:var(--txt2);margin-bottom:18px">Register with your Malaysian phone number to track study spots.</p></div>
+                    <div class="err-box" id="pe"></div>
+                    <div class="fl">
+                        <label>Phone Number</label>
+                        <div class="ph-row"><input class="cc-in" value="+60" readonly/><input id="ph-in" type="tel" placeholder="12-345 6789" maxlength="13" oninput="this.value=this.value.replace(/[^0-9\-\s]/g,'')" style="flex:1"/></div>
+                        <div class="fl-hint">Malaysian number. Demo OTP: <strong style="color:var(--teal)">123456</strong></div>
+                    </div>
+                    <button class="pbtn" onclick="submitPh()">Send Verification Code →</button>
+                    <p style="font-size:11px;color:var(--txt3);text-align:center;margin-top:13px;line-height:1.6">By continuing you agree to our <a onclick="go('about')">Privacy Policy</a> & PDPA terms.</p>
+                </div>
+                <!-- Step: OTP -->
+                <div class="astep" id="as-otp">
+                    <button onclick="showStep('as-ph')" style="background:none;border:none;color:var(--teal);font-size:13px;cursor:pointer;margin-bottom:14px;display:flex;align-items:center;gap:4px;font-family:var(--body)">← Back</button>
+                    <h2 style="font-family:var(--head);font-size:18px;margin-bottom:5px">Enter OTP</h2>
+                    <p style="font-size:13px;color:var(--txt2);margin-bottom:4px">Code sent to <strong id="ph-lbl" style="color:var(--teal)"></strong></p>
+                    <div style="font-size:11px;font-family:var(--mono);color:var(--teal);background:var(--teal-g);border:1px solid rgba(0,224,192,.2);border-radius:var(--r2);padding:8px 11px;margin-bottom:4px">Demo OTP: <strong>1 2 3 4 5 6</strong></div>
+                    <div class="otp-row"><input class="od" maxlength="1" oninput="oI(this,0)" onkeydown="oB(event,this,0)"/><input class="od" maxlength="1" oninput="oI(this,1)" onkeydown="oB(event,this,1)"/><input class="od" maxlength="1" oninput="oI(this,2)" onkeydown="oB(event,this,2)"/><input class="od" maxlength="1" oninput="oI(this,3)" onkeydown="oB(event,this,3)"/><input class="od" maxlength="1" oninput="oI(this,4)" onkeydown="oB(event,this,4)"/><input class="od" maxlength="1" oninput="oI(this,5)" onkeydown="oB(event,this,5)"/></div>
+                    <div class="err-box" id="oe"></div>
+                    <p style="font-size:12px;color:var(--txt3);text-align:center;margin-bottom:14px">Resend in <span id="tc">60</span>s</p>
+                    <button class="pbtn" onclick="verOTP()">Verify →</button>
+                </div>
+                <!-- Step: register details -->
+                <div class="astep" id="as-det">
+                    <div style="background:var(--teal-g);border:1px solid rgba(0,224,192,.25);border-radius:var(--r2);padding:9px 12px;font-size:12px;color:var(--teal);margin-bottom:16px">✓ Phone verified! Complete your profile.</div>
+                    <h2 style="font-family:var(--head);font-size:18px;margin-bottom:16px">Set up your profile</h2>
+                    <div class="err-box" id="de"></div>
+                    <div class="fl"><label>Full Name</label><input id="dn" placeholder="Ahmad bin Abdullah"/></div>
+                    <div class="fl"><label>University / Organisation</label><input id="du" placeholder="Taylor's University"/></div>
+                    <div class="fl"><label>Password</label><input id="dp" type="password" placeholder="At least 6 characters"/></div>
+                    <div class="fl"><label>Confirm Password</label><input id="dp2" type="password" placeholder="Repeat password"/></div>
+                    <button class="pbtn" onclick="mkAcc()">Create Account 🎉</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DASHBOARD PAGE -->
+    <div id="dash-pg" class="pg">
+        <div class="dash-wrap" id="dash-inner">
+            <div class="empty"><div class="spin" style="margin-bottom:14px"></div>Loading…</div>
+        </div>
+    </div>
+
+    <!-- ABOUT PAGE -->
+    <div id="about-pg" class="pg">
+        <div class="about-wrap">
+            <div class="about-hero">
+                <div class="info-pill" style="margin-bottom:12px">ITS63904 — WEB DEVELOPMENT TECHNOLOGIES</div>
+                <h1 class="ah1">About SmartSeat Subang</h1>
+                <p style="font-size:13px;color:var(--txt2);line-height:1.7;max-width:460px;margin:0 auto">A real-time, privacy-first study space platform for Malaysia's largest university town.</p>
+            </div>
+            <div class="acard">
+                <div class="acard-h">📌 The Problem We Solve</div>
+                <p style="font-size:13px;color:var(--txt2);line-height:1.8;margin-bottom:9px">Subang Jaya hosts over 14 tertiary institutions — Taylor's, Sunway, INTI and more. During exam season, libraries and cafes in SS15 reach full capacity within hours. Students commute through heavy traffic only to find no available seats — wasting up to an hour and increasing academic stress.</p>
+                <p style="font-size:13px;color:var(--txt2);line-height:1.8">SmartSeat provides a live dashboard of seat and power outlet availability at every partner venue, so students know exactly where to go before leaving home.</p>
+            </div>
+            <div class="acard">
+                <div class="acard-h">⚙️ How the Technology Works</div>
+                <div class="tech-g">
+                    <div class="tc"><div class="tc-ico">🔌</div><div class="tc-h">IoT Smart Plugs</div><div class="tc-p">Measure actual current draw in mA. Distinguishes genuine use from reserved cables — the common "cable reservation" workaround.</div></div>
+                    <div class="tc"><div class="tc-ico">🤖</div><div class="tc-h">Edge AI Vision</div><div class="tc-p">Raspberry Pi + OpenCV detects presence locally. Only a true/false signal is sent — no photos or video ever uploaded.</div></div>
+                    <div class="tc"><div class="tc-ico">⚡</div><div class="tc-h">WebSocket Push</div><div class="tc-p">Socket.IO pushes seat changes to your browser instantly — no page refresh needed, always accurate.</div></div>
+                    <div class="tc"><div class="tc-ico">🗺️</div><div class="tc-h">Leaflet.js Map</div><div class="tc-p">Open-source interactive map showing venues as colour-coded markers. Green = plenty, amber = limited, red = full.</div></div>
+                </div>
+            </div>
+            <div class="acard">
+                <div class="acard-h">🔒 Privacy Centre — PDPA 2010</div>
+                <div style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);padding:13px">
+                    <div class="info-pill" style="margin-bottom:11px">✓ PDPA 2010 COMPLIANT</div>
+                    <div class="prv-row"><span style="color:var(--teal);font-family:var(--mono);font-size:10px;flex-shrink:0;padding-top:1px">✓</span><span>Binary seat status (occupied: true/false only)</span></div>
+                    <div class="prv-row"><span style="color:var(--teal);font-family:var(--mono);font-size:10px;flex-shrink:0;padding-top:1px">✓</span><span>Current draw in mA, anonymised per seat</span></div>
+                    <div class="prv-row"><span style="color:var(--teal);font-family:var(--mono);font-size:10px;flex-shrink:0;padding-top:1px">✓</span><span>Phone number — hashed, for OTP verification only</span></div>
+                    <div class="prv-row"><span style="color:var(--red);font-family:var(--mono);font-size:10px;flex-shrink:0;padding-top:1px">✗</span><span>Photos, video, or camera feeds — NEVER uploaded</span></div>
+                    <div class="prv-row"><span style="color:var(--red);font-family:var(--mono);font-size:10px;flex-shrink:0;padding-top:1px">✗</span><span>Biometric data or facial recognition</span></div>
+                    <div class="prv-row" style="border:none"><span style="color:var(--red);font-family:var(--mono);font-size:10px;flex-shrink:0;padding-top:1px">✗</span><span>Personal data sold to any third party</span></div>
+                </div>
+            </div>
+            <div class="acard">
+                <div class="acard-h">🌍 UN SDG Alignment</div>
+                <div class="sdg-g">
+                    <div class="sdg-c" style="border-color:#c5192d44"><div class="sdg-n" style="background:#c5192d">4</div><div><strong style="font-size:13px;display:block;margin-bottom:4px">Quality Education</strong><p style="font-size:11px;color:var(--txt2);line-height:1.6;margin:0">Removes barriers to self-directed learning — ensures students always find a productive study space.</p></div></div>
+                    <div class="sdg-c" style="border-color:#fd9d2444"><div class="sdg-n" style="background:#fd9d24">11</div><div><strong style="font-size:13px;display:block;margin-bottom:4px">Sustainable Cities</strong><p style="font-size:11px;color:var(--txt2);line-height:1.6;margin:0">Optimises existing infrastructure by distributing student load intelligently — no new buildings needed.</p></div></div>
+                </div>
+            </div>
+            <div class="acard">
+                <div class="acard-h">🛠️ Tech Stack</div>
+                <div class="stack-g">
+                    <div class="sk"><div class="sk-l">Frontend</div><div class="sk-i">React.js</div><div class="sk-i">Leaflet.js</div><div class="sk-i">Socket.IO Client</div><div class="sk-i">CSS Modules</div></div>
+                    <div class="sk"><div class="sk-l">Backend</div><div class="sk-i">Node.js</div><div class="sk-i">Express.js</div><div class="sk-i">Socket.IO</div><div class="sk-i">JWT Auth</div></div>
+                    <div class="sk"><div class="sk-l">Database</div><div class="sk-i">MongoDB</div><div class="sk-i">Mongoose ODM</div></div>
+                    <div class="sk"><div class="sk-l">IoT / Edge</div><div class="sk-i">Raspberry Pi</div><div class="sk-i">OpenCV</div><div class="sk-i">Smart Plugs (mA)</div></div>
+                </div>
+            </div>
+            <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:16px;margin-bottom:16px">
+                <div class="info-pill" style="margin-bottom:10px">ASSIGNMENT REFERENCE</div>
+                <p style="font-size:12px;color:var(--txt2);line-height:1.7">Submitted for <strong style="color:var(--txt)">WDT ITS63904 – Web Development Technologies</strong>, Taylor's University, April 2026 Semester. Prototype demonstrates Assignment 1 requirement analysis under <strong style="color:var(--txt)">UN SDG 4</strong> and <strong style="color:var(--txt)">SDG 11</strong>. Built with real-time WebSocket architecture, IoT sensor simulation, mobile-first responsive design, and a multi-page single-file HTML/CSS/JS application.</p>
+            </div>
+        </div>
+    </div>
+
+</div><!-- /content -->
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // ── HELPERS ──
+    const $=id=>document.getElementById(id);
+    const rnd=a=>a[Math.floor(Math.random()*a.length)];
+    const ri=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+    const ini=n=>n.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    const NAMES=['Ahmad Faris','Nurul Ain','Wei Jie','Priya Nair','Amirah Zain','Kevin Tan','Siti Rahayu','Dylan Loh','Hafizah Nor','Marcus Ng','Yasmin Said','Ethan Lim','Nadia Rahim','Jason Yap','Farah Hana','Bryan Chong','Liyana Omar','Hafiq Zul','Sofia Hassan','Daniel Wong','Xin Yi Loh','Rajan Kumar'];
+    const UNIS=["Taylor's",'Sunway','INTI','SEGi','HELP','UniKL','Monash','UCSI'];
+    const AVC=['#00e0c0','#3498db','#9b59b6','#e67e22','#3de8a0','#e91e8c','#f39c12','#ff4d6d'];
+    const fu=()=>({name:rnd(NAMES),uni:rnd(UNIS),color:rnd(AVC),since:ri(3,120)+'m ago'});
+
+    // ── PHOTO URLS (Unsplash — no API key needed) ──
+    const PHOTOS={
+      library:[
+        'https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=700&h=400&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?w=700&h=400&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1568667256549-094345857637?w=700&h=400&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=700&h=400&fit=crop&q=80',
+      ],
+      cafe:[
+        'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=700&h=400&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1445116572660-236099ec97a0?w=700&h=400&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1493857671505-72967e2e2760?w=700&h=400&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=700&h=400&fit=crop&q=80',
+      ],
+      coworking:[
+        'https://images.unsplash.com/photo-1497366216548-37526070297c?w=700&h=400&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1527192491265-7e15c55b1ed2?w=700&h=400&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1462826303086-329426d1aef5?w=700&h=400&fit=crop&q=80',
+        'https://images.unsplash.com/photo-1497366811353-6870744d04b2?w=700&h=400&fit=crop&q=80',
+      ]
+    };
+
+    const SAMPLE_REVIEWS={
+      v1:[{n:'Ahmad Faris',c:'#00e0c0',s:5,t:'Best library in Subang! Super quiet, great AC, power socket at every desk.',time:'2 days ago'},{n:'Priya Nair',c:'#9b59b6',s:4,t:'Very good for focused studying. Can get full during finals week though.',time:'5 days ago'}],
+      v2:[{n:'Kevin Tan',c:'#3498db',s:4,t:'Love the vibe! Coffee is amazing, WiFi is fast. Gets crowded after 7pm.',time:'1 day ago'},{n:'Siti Rahayu',c:'#e91e8c',s:5,t:'My favourite cafe. Staff are super friendly and never rush you.',time:'3 days ago'}],
+      v3:[{n:'Dylan Loh',c:'#f39c12',s:5,t:'Standing desks changed my study game. So productive here!',time:'4 days ago'}],
+      v4:[{n:'Yasmin Said',c:'#3de8a0',s:5,t:'Sunway Library is the gold standard. Huge, quiet, power everywhere.',time:'1 day ago'}],
+      v5:[{n:'Marcus Ng',c:'#3498db',s:3,t:'Fun outdoor vibe but not ideal for serious study. Good for group work.',time:'1 week ago'}],
+      v6:[{n:'Nadia Rahim',c:'#9b59b6',s:4,t:'Quiet and focused. The private study rooms are great for group projects.',time:'3 days ago'}],
+    };
+
+    function makeSeats(rows,cols){
+      const s=[];
+      for(let r=1;r<=rows;r++) for(let c=1;c<=cols;c++){
+        const occ=Math.random()>.5,hp=Math.random()>.38,u=occ?fu():null;
+        s.push({id:`R${r}C${c}`,row:r,col:c,hasPower:hp,status:occ?'occupied':'available',mA:occ&&hp?ri(180,1400):0,user:u});
+      }
+      return s;
+    }
+
+    // ── VENUES ──
+    const VEN=[
+      {id:'v1',name:"Taylor's University Library",type:'library',addr:"No.1, Jalan Taylor's, 47500 Subang Jaya",area:"Taylor's Lakeside",lat:3.0694,lng:101.6103,open:'08:00',close:'23:00',wifi:true,total:40,rows:5,cols:8,rating:4.8,tags:['Quiet Zone','AC','Printing','24/7 Exams','Power Sockets'],photos:PHOTOS.library,seats:makeSeats(5,8)},
+      {id:'v2',name:'Kafe Arteri SS15',type:'cafe',addr:'28, Jalan SS 15/4, SS 15, 47500 Subang Jaya',area:'SS15',lat:3.0742,lng:101.5876,open:'09:00',close:'01:00',wifi:true,total:30,rows:5,cols:6,rating:4.5,tags:['Great Coffee','Group Tables','Near LRT','Chill Vibe'],photos:PHOTOS.cafe,seats:makeSeats(5,6)},
+      {id:'v3',name:'The Hub Coworking SS15',type:'coworking',addr:'12, Jalan SS 15/8B, 47500 Subang Jaya',area:'SS15',lat:3.0731,lng:101.5891,open:'07:00',close:'22:00',wifi:true,total:24,rows:4,cols:6,rating:4.7,tags:['Fast WiFi','Standing Desks','Meeting Rooms','Lockers'],photos:PHOTOS.coworking,seats:makeSeats(4,6)},
+      {id:'v4',name:'Sunway University Library',type:'library',addr:'Jalan Universiti, Bandar Sunway, 47500 PJ',area:'Bandar Sunway',lat:3.0680,lng:101.6040,open:'07:30',close:'00:00',wifi:true,total:50,rows:5,cols:10,rating:4.9,tags:['Silent Zone','Power Rich','Large Desks','Study Rooms'],photos:PHOTOS.library,seats:makeSeats(5,10)},
+      {id:'v5',name:'TAPAK Urban Street Dining',type:'cafe',addr:'Jalan SS 15/5, SS 15, 47500 Subang Jaya',area:'SS15',lat:3.0755,lng:101.5868,open:'17:00',close:'00:30',wifi:true,total:20,rows:4,cols:5,rating:4.3,tags:['Outdoor','Food Trucks','Casual','Social'],photos:PHOTOS.cafe,seats:makeSeats(4,5)},
+      {id:'v6',name:'INTI International Library',type:'library',addr:'Persiaran Kewajipan, USJ 1, 47600 Subang Jaya',area:'INTI Subang',lat:3.0602,lng:101.5972,open:'08:00',close:'21:00',wifi:true,total:35,rows:5,cols:7,rating:4.4,tags:['Focused Desks','Printing','Study Rooms','Quiet'],photos:PHOTOS.library,seats:makeSeats(5,7)},
+    ];
+
+    // ── STATE ──
+    let USERS={},ME=null,curV=null,sfilt='all',vfilt='all';
+    let aMode='login',otpPh='',otpTmr=null,selStar=5;
+    let reviews={v1:[...SAMPLE_REVIEWS.v1],v2:[...SAMPLE_REVIEWS.v2],v3:[...SAMPLE_REVIEWS.v3],v4:[...SAMPLE_REVIEWS.v4],v5:[...SAMPLE_REVIEWS.v5],v6:[...SAMPLE_REVIEWS.v6]};
+    let mapI=null,mapM={};
+    let chatHistory=[],chatOpen=false;
+
+    // ── TICKER SETUP ──
+    function setupTicker(){
+      const items=VEN.map(v=>{const f=v.seats.filter(s=>s.status==='available').length;const c=vCol(v);return`<span class="tick"><span class="tick-dot" style="background:${c}"></span>${v.name.split(' ').slice(0,2).join(' ')}: ${f} free</span>`;}).join('');
+      const extra=['<span class="tick"><span class="tick-dot" style="background:var(--teal)"></span>SmartSeat Subang — real-time study seat tracker</span>','<span class="tick"><span class="tick-dot" style="background:var(--amber)"></span>247 students online right now</span>','<span class="tick"><span class="tick-dot" style="background:var(--green)"></span>Live IoT sensor data updating every 8 seconds</span>'];
+      const all=items+extra.join('');
+      $('ticker-track').innerHTML=all+all;// duplicate for seamless loop
+    }
+
+    // ── ROUTING ──
+    // page id map: name -> actual element id
+    const PG_IDS={home:'home-pg',venue:'venue-pg',auth:'auth-pg',dashboard:'dash-pg',about:'about-pg'};
+
+    function go(name){
+      if(name==='dashboard'&&!ME){toast('Please sign in first','err');go('auth');return;}
+      if(name==='venue'&&!curV){go('home');return;}
+      // hide all pages
+      Object.values(PG_IDS).forEach(id=>{const el=$(id);if(el)el.classList.remove('on');});
+      // show target
+      const targetEl=$(PG_IDS[name]);
+      if(targetEl) targetEl.classList.add('on');
+      // bottom nav highlights
+      ['home','venue','about','dash','auth'].forEach(b=>{const btn=$('bn-'+b);if(btn)btn.classList.remove('on');});
+      const bm={home:'home',venue:'venue',about:'about',dashboard:'dash',auth:'auth'};
+      if(bm[name]){const btn=$('bn-'+bm[name]);if(btn)btn.classList.add('on');}
+      // Auth button state
+      const ab=$('bn-auth');
+      if(ab){
+        if(ME){
+          ab.innerHTML=`<div class="bn-bar"></div><div class="bn-icon">👤</div><span>${ME.name.split(' ')[0]}</span>`;
+          ab.onclick=()=>go('dashboard');
+          const bd=$('bn-dash');if(bd)bd.style.display='flex';
+        } else {
+          ab.innerHTML='<div class="bn-bar"></div><div class="bn-icon">👤</div><span>Sign In</span>';
+          ab.onclick=()=>go('auth');
+        }
+      }
+      const bv=$('bn-venue');if(bv)bv.style.display=curV?'flex':'none';
+      if(name==='home'&&!mapI) setTimeout(initMap,200);
+      if(name==='home') renderList();
+      if(name==='venue') renderVenue();
+      if(name==='dashboard') setTimeout(renderDash,50);
+      window.scrollTo(0,0);
+    }
+
+    // ── MAP ──
+    const vCol=v=>{const f=v.seats.filter(s=>s.status==='available').length/v.total;return f>.4?'#00e0c0':f>.1?'#ffab40':'#ff4d6d';};
+    const tIcon=t=>({library:'📚',cafe:'☕',coworking:'💼'}[t]||'📍');
+
+    function initMap(){
+      if(mapI) return;
+      mapI=L.map('map').setView([3.072,101.598],13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(mapI);
+      VEN.forEach(v=>{
+        const c=vCol(v),f=v.seats.filter(s=>s.status==='available').length;
+        const m=L.circleMarker([v.lat,v.lng],{radius:14,fillColor:c,color:c,fillOpacity:.85,weight:2}).addTo(mapI);
+        m.bindPopup(`<div style="font-family:'DM Sans',sans-serif"><b style="color:#00e0c0;font-family:'Playfair Display',serif">${tIcon(v.type)} ${v.name}</b><div style="font-size:11px;color:#8aa5cc;margin:4px 0">${v.addr}</div><img src="${v.photos[0]}" style="width:100%;height:80px;object-fit:cover;border-radius:8px;margin:6px 0;display:block" loading="lazy"/><div style="color:${c};font-weight:700;margin-bottom:10px;font-family:'Space Mono',monospace">${f}/${v.total} seats free</div><button onclick="openV('${v.id}')" style="width:100%;padding:9px;background:#00e0c0;color:#080e1c;border:none;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;font-family:'DM Sans',sans-serif">View Floor Plan →</button></div>`);
+        mapM[v.id]=m;
+      });
+    }
+
+    function updMap(){VEN.forEach(v=>{const m=mapM[v.id];if(m){const c=vCol(v);m.setStyle({fillColor:c,color:c});}});}
+
+    // ── VENUE LIST ──
+    function setF(f){
+      vfilt=f;
+      document.querySelectorAll('.chip[data-f]').forEach(b=>b.classList.toggle('on',b.dataset.f===f));
+      renderList();
+    }
+
+    function renderList(){
+      const q=($('srch')?.value||'').toLowerCase();
+      const shown=VEN.filter(v=>(vfilt==='all'||v.type===vfilt)&&(!q||v.name.toLowerCase().includes(q)||v.area.toLowerCase().includes(q)));
+      const el=$('v-feed'); if(!el) return;
+      el.innerHTML=shown.map(v=>{
+        const f=v.seats.filter(s=>s.status==='available').length;
+        const c=vCol(v);
+        const pct=Math.round((f/v.total)*100);
+        const lbl=c==='#00e0c0'?'Available':c==='#ffab40'?'Limited':'Full';
+        return `<div class="vc" onclick="openV('${v.id}')">
+          <div class="vc-img-wrap"><img class="vc-img" src="${v.photos[0]}" loading="lazy" alt="${v.name}" onerror="this.src='https://images.unsplash.com/photo-1481627834876-b7833e8f5570?w=700&h=300&fit=crop&q=80'"/>
+            <div class="vc-img-overlay"><div class="vc-live-badge"><span class="ld" style="width:5px;height:5px"></span>LIVE</div></div>
+          </div>
+          <div class="vc-body">
+            <div class="vc-r1">
+              <div class="vc-icon">${tIcon(v.type)}</div>
+              <div style="flex:1;min-width:0"><div class="vc-name">${v.name}</div><div class="vc-area">${v.area}</div></div>
+              <div class="vc-badge" style="background:${c}22;color:${c};border:1px solid ${c}44">${lbl}</div>
+            </div>
+            <div class="vc-bar-row">
+              <div class="vc-bar-bg"><div class="vc-bar-fill" style="width:${pct}%;background:${c}"></div></div>
+              <div class="vc-bar-num" style="color:${c}">${f}/${v.total} free</div>
+            </div>
+            <div class="vc-meta">
+              ${v.wifi?'<span>📶 WiFi</span>':''}
+              <span>⭐ ${v.rating}</span>
+              <span>🕐 ${v.open}–${v.close}</span>
+              <span style="color:${c};font-weight:600">${v.seats.filter(s=>s.status==='available'&&s.hasPower).length} powered free</span>
+            </div>
+            <div class="vc-tags">${v.tags.slice(0,4).map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+            <div class="vc-btns">
+              <button class="btn-p" onclick="event.stopPropagation();openV('${v.id}')">View Floor Plan →</button>
+              <button class="btn-s" onclick="event.stopPropagation();curV='${v.id}';openModal('share-modal')">↗</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+      const tf=VEN.reduce((a,v)=>a+v.seats.filter(s=>s.status==='available').length,0);
+      const tp=VEN.reduce((a,v)=>a+v.seats.filter(s=>s.status==='available'&&s.hasPower).length,0);
+      if($('hs-free'))$('hs-free').textContent=tf;
+      if($('hs-pow'))$('hs-pow').textContent=tp;
+      setupTicker();
+    }
+
+    function openV(id){curV=id;sfilt='all';go('venue');}
+
+    // ── VENUE PAGE ──
+    function renderVenue(){
+      const v=VEN.find(x=>x.id===curV); if(!v) return;
+      $('vp-main-img').src=v.photos[0];
+      $('vp-ov-name').textContent=v.name;
+      $('vp-ov-area').textContent=v.area;
+      $('vp-gallery').innerHTML=v.photos.map((p,i)=>`<img class="gimg${i===0?' act':''}" src="${p}" loading="lazy" onclick="swapPhoto('${p}',this)" onerror="this.style.display='none'" alt=""/>`).join('');
+      $('vp-addr').textContent=v.addr;
+      $('vp-type-pill').textContent=tIcon(v.type)+' '+v.type.toUpperCase();
+      $('vp-tags').innerHTML=v.tags.map(t=>`<span class="tag">${t}</span>`).join('');
+      updFavBtn();
+      updVStats(v);
+      renderCrowd();
+      renderGrid(v);
+      renderWhos(v);
+      renderRevs(v);
+    }
+
+    function swapPhoto(src,el){
+      $('vp-main-img').src=src;
+      document.querySelectorAll('.gimg').forEach(g=>g.classList.remove('act'));
+      el.classList.add('act');
+    }
+
+    function updVStats(v){
+      const f=v.seats.filter(s=>s.status==='available').length;
+      const o=v.seats.filter(s=>s.status==='occupied').length;
+      const p=v.seats.filter(s=>s.status==='available'&&s.hasPower).length;
+      const pct=Math.round((o/v.seats.length)*100)||0;
+      $('vp-free').textContent=f;$('vp-occ').textContent=o;$('vp-pow').textContent=p;$('vp-pct').textContent=pct+'%';
+      const fill=$('occ-fill');
+      fill.style.width=pct+'%';
+      fill.style.background=pct>80?'var(--red)':pct>50?'var(--amber)':'var(--teal)';
+    }
+
+    function renderCrowd(){
+      const now=new Date().getHours();
+      const hrs=['8am','10am','12pm','2pm','4pm','6pm','8pm','10pm'];
+      const pct=[12,30,68,82,55,75,88,45];
+      const nowI=Math.min(Math.floor((now-8)/2.5),7);
+      const mx=Math.max(...pct);
+      $('crowd-bars').innerHTML=hrs.map((h,i)=>{
+        const ht=Math.round((pct[i]/mx)*56);
+        const isNow=i===nowI;
+        const bg=isNow?'var(--gold)':pct[i]>70?'var(--red)':pct[i]>40?'var(--amber)':'var(--teal)';
+        return `<div class="cb${isNow?' now-h':''}" style="height:${ht}px;background:${bg};opacity:${isNow?1:.65}" title="${h}: ~${pct[i]}% full"></div>`;
+      }).join('');
+      $('crowd-lbls').innerHTML=hrs.map((h,i)=>`<div class="cl" style="color:${i===nowI?'var(--gold)':'var(--txt3)'}">${h}</div>`).join('');
+    }
+
+    // ── SEAT GRID ──
+    const SC={available:'#00e0c0',occupied:'#ff4d6d',reserved:'#ffab40',offline:'#243550'};
+    const SL={available:'Available',occupied:'Occupied',reserved:'Reserved',offline:'Offline'};
+
+    function setSF(f){
+      sfilt=f;
+      document.querySelectorAll('.chip[data-sf]').forEach(b=>b.classList.toggle('on',b.dataset.sf===f));
+      const v=VEN.find(x=>x.id===curV); if(v) renderGrid(v);
+    }
+
+    function renderGrid(v){
+      const g=$('s-grid'); if(!g) return;
+      g.style.gridTemplateColumns=`repeat(${v.cols},1fr)`;
+      g.innerHTML=v.seats.map(s=>{
+        const c=SC[s.status];
+        const dim=sfilt!=='all'&&((sfilt==='available'&&s.status!=='available')||(sfilt==='occupied'&&s.status!=='occupied')||(sfilt==='powered'&&!(s.status==='available'&&s.hasPower)));
+        return `<div class="seat" id="st-${s.id}" style="border-color:${c};opacity:${dim?.12:1}" onclick="tapSeat('${v.id}','${s.id}')">
+          <div class="seat-dot" style="background:${c}"></div>
+          ${s.hasPower&&s.status==='available'?'<div class="pwr">⚡</div>':''}
+        </div>`;
+      }).join('');
+    }
+
+    function tapSeat(vid,sid){
+      const v=VEN.find(x=>x.id===vid),s=v?.seats.find(x=>x.id===sid); if(!s) return;
+      const c=SC[s.status];
+      $('sh-body').innerHTML=`
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+          <div><div style="font-family:var(--mono);font-size:20px;font-weight:700">${s.id}</div><div style="font-size:11px;color:var(--txt3);margin-top:2px">${v.name}</div></div>
+          <span style="padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;background:${c}22;color:${c};border:1px solid ${c}44">● ${SL[s.status]}</span>
+        </div>
+        ${s.user?`<div style="padding:11px 12px;background:${s.user.color}18;border:1px solid ${s.user.color}44;border-radius:11px;margin-bottom:14px;display:flex;align-items:center;gap:10px">
+          <div style="width:32px;height:32px;border-radius:50%;background:${s.user.color};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#080e1c;flex-shrink:0">${ini(s.user.name)}</div>
+          <div><div style="font-weight:700;font-size:13px">${s.user.name}</div><div style="font-size:11px;color:var(--txt3)">${s.user.uni} — studying ${s.user.since}</div></div>
+        </div>`:''}
+        <div class="sh-row"><span>Power Outlet</span><span style="color:${s.hasPower?'var(--teal)':'var(--txt3)'}">${s.hasPower?'⚡ Yes':'✕ No'}</span></div>
+        <div class="sh-row"><span>Current Draw</span><span style="font-family:var(--mono);color:var(--amber)">${s.mA>0?s.mA+' mA':'— mA'}</span></div>
+        <div class="sh-row"><span>Row / Column</span><span style="font-family:var(--mono)">Row ${s.row} / Col ${s.col}</span></div>
+        ${s.hasPower&&s.mA>80?`<div style="margin-top:12px;padding:11px 13px;background:rgba(0,224,192,.07);border:1px solid rgba(0,224,192,.2);border-radius:10px;font-size:12px;color:var(--txt2);line-height:1.5"><strong style="color:var(--teal)">IoT Smart Plug:</strong> Active current ${s.mA}mA detected — seat is genuinely in use, not just a reserved cable.</div>`:''}`;
+      $('seat-sh').classList.add('op');$('sh-ov').style.display='block';
+    }
+    function closeSeat(){$('seat-sh').classList.remove('op');$('sh-ov').style.display='none';}
+
+    function renderWhos(v){
+      const occ=v.seats.filter(s=>s.status==='occupied'&&s.user);
+      const el=$('whos-list'); if(!el) return;
+      if(!occ.length){el.innerHTML='<p style="font-size:12px;color:var(--txt3)">No active users detected right now.</p>';return;}
+      el.innerHTML=occ.slice(0,8).map(s=>`
+        <div class="who-item">
+          <div class="who-av" style="background:${s.user.color}">${ini(s.user.name)}</div>
+          <div style="flex:1"><div style="font-size:13px;font-weight:600">${s.user.name}</div><div style="font-size:11px;color:var(--txt3)">${s.user.uni} · Seat ${s.id} · ${s.user.since}</div></div>
+          ${s.hasPower?'<span style="font-size:13px">⚡</span>':''}
+        </div>`).join('');
+    }
+
+    // ── REVIEWS ──
+    let selStar2=5;
+    function setStar(n){
+      selStar2=n;
+      document.querySelectorAll('.star-b').forEach((b,i)=>{b.style.opacity=i<n?'1':'.25';b.style.transform=i<n?'scale(1.08)':'scale(1)';});
+    }
+
+    function renderRevs(v){
+      const el=$('rev-list'); if(!el) return;
+      const rv=reviews[v.id]||[];
+      if(!rv.length){el.innerHTML='<p style="font-size:13px;color:var(--txt3);margin-bottom:12px">No reviews yet. Be the first!</p>';return;}
+      el.innerHTML=rv.map(r=>`
+        <div class="rev-card">
+          <div class="rev-hdr">
+            <div class="rev-av" style="background:${r.c}">${ini(r.n)}</div>
+            <div><div class="rev-name">${r.n}</div><div class="rev-time">${r.time}</div></div>
+            <div style="margin-left:auto;font-size:11px">${'⭐'.repeat(r.s)}</div>
+          </div>
+          <div class="rev-txt">${r.t}</div>
+        </div>`).join('');
+    }
+
+    function submitRev(){
+      const txt=($('rev-in')?.value||'').trim();
+      if(!txt){toast('Please write something first','err');return;}
+      if(!ME){toast('Sign in to leave a review','err');go('auth');return;}
+      reviews[curV]=reviews[curV]||[];
+      reviews[curV].unshift({n:ME.name,c:ME.color,s:selStar2,t:txt,time:'Just now'});
+      $('rev-in').value='';
+      renderRevs(VEN.find(x=>x.id===curV));
+      toast('Review posted! ⭐','ok');
+    }
+
+    // ── FAV ──
+    function updFavBtn(){
+      const isFav=ME&&(ME.favs||[]).includes(curV);
+      const btn=$('vp-fav-btn'); if(!btn) return;
+      btn.textContent=isFav?'♥ Saved':'♡ Save';
+      btn.style.color=isFav?'#ff4d6d':'var(--txt2)';
+      btn.style.borderColor=isFav?'#ff4d6d':'var(--border)';
+    }
+    function toggleFav(){
+      if(!ME){toast('Sign in to save spots','err');go('auth');return;}
+      ME.favs=ME.favs||[];
+      const idx=ME.favs.indexOf(curV);
+      if(idx===-1){ME.favs.push(curV);toast('Saved! ♥','ok');}
+      else{ME.favs.splice(idx,1);toast('Removed','info');}
+      updFavBtn();
+    }
+
+    // ── SHARE ──
+    function doShare(p){
+      const v=VEN.find(x=>x.id===curV)||VEN[0];
+      const f=v.seats.filter(s=>s.status==='available').length;
+      const msg=`🎓 ${v.name} has ${f}/${v.total} seats free right now! Check SmartSeat Subang before you leave home. smartseat.subang.my`;
+      if(p==='copy'){navigator.clipboard?.writeText(msg).catch(()=>{});toast('Link copied to clipboard!','ok');}
+      else if(p==='whatsapp') window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`,'_blank');
+      else if(p==='telegram') window.open(`https://t.me/share/url?text=${encodeURIComponent(msg)}`,'_blank');
+      else toast('Sharing via '+p,'info');
+      closeModal('share-modal');
+    }
+
+    // ── MODAL ──
+    function openModal(id){$(id).classList.add('op');}
+    function closeModal(id){$(id).classList.remove('op');}
+
+    // ── AUTH ──
+    function setMode(m){
+      aMode=m;
+      $('at-li').classList.toggle('on',m==='login');
+      $('at-re').classList.toggle('on',m==='register');
+      $('ai-li').style.display=m==='login'?'block':'none';
+      $('ai-re').style.display=m==='register'?'block':'none';
+      hideErr('pe');
+    }
+    function showStep(id){['as-ph','as-otp','as-det'].forEach(s=>$(s)?.classList.toggle('on',s===id));}
+
+    function submitPh(){
+      const raw=($('ph-in')?.value||'').replace(/[-\s]/g,'');
+      if(raw.length<9){showErr('pe','Please enter a valid phone number.');return;}
+      const ph='+60'+raw;
+      if(aMode==='login'){
+        if(!USERS[ph]){showErr('pe','No account found for this number. Please register first.');return;}
+      } else {
+        if(USERS[ph]){showErr('pe','This number is already registered. Please sign in instead.');return;}
+      }
+      otpPh=ph;hideErr('pe');
+      $('ph-lbl').textContent=ph;
+      document.querySelectorAll('.od').forEach(i=>i.value='');
+      showStep('as-otp');
+      document.querySelectorAll('.od')[0]?.focus();
+      startTmr();
+      toast('OTP sent! Demo code: 123456','ok');
+    }
+    function startTmr(){
+      clearInterval(otpTmr);let s=60;
+      if($('tc'))$('tc').textContent=s;
+      otpTmr=setInterval(()=>{s--;const e=$('tc');if(e)e.textContent=s;if(s<=0){clearInterval(otpTmr);const p=$('tc')?.parentElement;if(p)p.innerHTML='<button onclick="submitPh()" style="background:none;border:none;color:var(--teal);cursor:pointer;font-size:12px;font-family:var(--body)">Resend OTP</button>';}},1000);
+    }
+    function oI(el,i){if(el.value.length===1&&i<5)document.querySelectorAll('.od')[i+1]?.focus();if(i===5){const v=Array.from(document.querySelectorAll('.od')).map(x=>x.value).join('');if(v.length===6)setTimeout(verOTP,200);}}
+    function oB(e,el,i){if(e.key==='Backspace'&&!el.value&&i>0)document.querySelectorAll('.od')[i-1]?.focus();}
+    function verOTP(){
+      const v=Array.from(document.querySelectorAll('.od')).map(x=>x.value).join('');
+      if(v!=='123456'){showErr('oe','Wrong OTP. Use: 123456');return;}
+      clearInterval(otpTmr);hideErr('oe');
+      if(aMode==='register') showStep('as-det');
+      else loginU(otpPh);
+    }
+    function mkAcc(){
+      const n=($('dn')?.value||'').trim(),u=($('du')?.value||'').trim(),p=$('dp')?.value||'',p2=$('dp2')?.value||'';
+      if(!n){showErr('de','Please enter your full name.');return;}
+      if(p.length<6){showErr('de','Password must be at least 6 characters.');return;}
+      if(p!==p2){showErr('de','Passwords do not match.');return;}
+      hideErr('de');
+      USERS[otpPh]={name:n,uni:u,pass:p,initials:ini(n),color:rnd(AVC),hours:ri(5,60),favs:[],prefs:{email:true,favOnly:false},notifs:[{icon:'👋',msg:'Welcome to SmartSeat Subang! Find your perfect study spot.',time:'Just now'}]};
+      loginU(otpPh);
+    }
+    function loginU(ph){
+      ME=USERS[ph];ME.phone=ph;
+      toast(`Welcome${ME.name?' back, '+ME.name.split(' ')[0]:''} 🎉`,'ok');
+      addNotif('📍',`Kafe Arteri SS15: ${VEN[1].seats.filter(s=>s.status==='available').length} seats free now!`);
+      showStep('as-ph');
+      if($('ph-in'))$('ph-in').value='';
+      document.querySelectorAll('.od').forEach(i=>i.value='');
+      go('dashboard');
+    }
+    function showErr(id,m){const e=$(id);if(e){e.textContent=m;e.style.display='block';}}
+    function hideErr(id){const e=$(id);if(e)e.style.display='none';}
+
+    // ── LOGOUT ──
+    function doLogout(){closeModal('logout-modal');ME=null;toast('Signed out','info');go('home');}
+
+    // ── NOTIFICATIONS ──
+    function addNotif(icon,msg){if(!ME)return;ME.notifs=ME.notifs||[];ME.notifs.unshift({icon,msg,time:'Just now'});}
+
+    // ── DASHBOARD ──
+    function renderDash(){
+      if(!ME){go('auth');return;}
+      const tf=VEN.reduce((a,v)=>a+v.seats.filter(s=>s.status==='available').length,0);
+      const favs=ME.favs||[];
+      const el=$('dash-inner'); if(!el) return;
+      el.innerHTML=`
+        <div class="dash-hero">
+          <div>
+            <div style="font-family:var(--head);font-size:20px;font-weight:800">Hello, ${ME.name.split(' ')[0]} 👋</div>
+            <div style="font-size:11px;color:var(--txt3);font-family:var(--mono);margin-top:4px">${ME.phone} · ${ME.uni||'Student'}</div>
+          </div>
+          <div class="dash-av" style="background:${ME.color}">${ME.initials}</div>
+        </div>
+        <div class="d3g">
+          <div class="dstat"><div class="dstat-n" style="color:var(--teal)">${favs.length}</div><div class="dstat-l">Saved Spots</div></div>
+          <div class="dstat"><div class="dstat-n" style="color:var(--amber)">${ME.hours}</div><div class="dstat-l">Study Hours</div></div>
+          <div class="dstat"><div class="dstat-n" style="color:var(--blue)">${tf}</div><div class="dstat-l">Free Now</div></div>
+        </div>
+        <div class="dcard">
+          <div class="dcard-h">♥ Saved Study Spots</div>
+          ${favs.length===0
+            ?'<div class="empty"><div style="font-size:28px;margin-bottom:7px">📍</div><p style="font-size:13px;line-height:1.6">No saved spots yet.<br><a onclick="go(\'home\')">Browse the Radar Map →</a></p></div>'
+            :favs.map(id=>{
+              const v=VEN.find(x=>x.id===id); if(!v) return '';
+              const f=v.seats.filter(s=>s.status==='available').length;
+              const p=Math.round((f/v.total)*100);
+              const c=p>40?'var(--teal)':p>10?'var(--amber)':'var(--red)';
+              return `<div class="fav-item">
+                <img class="fav-img" src="${v.photos[0]}" loading="lazy" onerror="this.style.display='none'" alt=""/>
+                <div style="display:flex;justify-content:space-between;margin-bottom:7px"><div><div style="font-size:13px;font-weight:600">${v.name}</div><div style="font-size:10px;color:var(--txt3);font-family:var(--mono);margin-top:2px">${v.area}</div></div><div style="font-family:var(--mono);font-size:13px;font-weight:700;color:${c}">${f} free</div></div>
+                <div style="height:4px;background:var(--bg2);border-radius:2px;overflow:hidden;margin-bottom:10px"><div style="height:100%;width:${100-p}%;background:${c};border-radius:2px"></div></div>
+                <div style="display:flex;gap:6px"><button onclick="openV('${v.id}')" style="flex:1;padding:8px;background:var(--teal-g);border:1.5px solid var(--teal);color:var(--teal);border-radius:var(--r2);font-size:12px;font-weight:700;font-family:var(--body)">Floor Plan</button><button onclick="rmFav('${v.id}')" style="padding:8px 11px;background:transparent;border:1.5px solid var(--border);color:var(--txt3);border-radius:var(--r2);font-size:12px;font-family:var(--body)">Remove</button></div>
+              </div>`;
+            }).join('')
+          }
+        </div>
+        <div class="dcard">
+          <div class="dcard-h">📊 Study Activity This Week</div>
+          <div class="chart-bars" id="ch-bars"></div>
+          <div class="ch-labels" id="ch-lbs"></div>
+        </div>
+        <div class="dcard">
+          <div class="dcard-h">🔔 Notifications</div>
+          ${(ME.notifs||[]).slice(0,6).map(n=>`<div class="notif-row"><span>${n.icon}</span><div style="flex:1"><div style="font-size:13px;color:var(--txt2)">${n.msg}</div><div style="font-size:10px;color:var(--txt3);font-family:var(--mono);margin-top:2px">${n.time}</div></div></div>`).join('')||'<p style="font-size:13px;color:var(--txt3)">No notifications yet.</p>'}
+        </div>
+        <div class="dcard">
+          <div class="dcard-h">⚙️ Preferences</div>
+          <div class="tog-row"><div><div style="font-size:13px;font-weight:600">Email Alerts</div><div style="font-size:11px;color:var(--txt3);margin-top:2px">Notify when favourite spots open up</div></div><div class="tog" onclick="togP('email')" style="background:${ME.prefs.email?'rgba(0,224,192,.3)':'var(--border)'}"><div class="tog-t" style="left:${ME.prefs.email?'23':'3'}px;background:${ME.prefs.email?'var(--teal)':'var(--txt3)'}"></div></div></div>
+          <div class="tog-row"><div><div style="font-size:13px;font-weight:600">Favourites Only</div><div style="font-size:11px;color:var(--txt3);margin-top:2px">Only alerts for saved venues</div></div><div class="tog" onclick="togP('favOnly')" style="background:${ME.prefs.favOnly?'rgba(0,224,192,.3)':'var(--border)'}"><div class="tog-t" style="left:${ME.prefs.favOnly?'23':'3'}px;background:${ME.prefs.favOnly?'var(--teal)':'var(--txt3)'}"></div></div></div>
+        </div>
+        <div class="dcard">
+          <div class="dcard-h">🔒 Account & Privacy</div>
+          <p style="font-size:13px;color:var(--txt2);line-height:1.7;margin-bottom:10px">SmartSeat never stores your location, photos, or biometric data. All AI processing runs locally on Raspberry Pi at each venue.</p>
+          <div class="info-pill" style="margin-bottom:13px">✓ PDPA 2010 COMPLIANT</div><br/>
+          <p style="font-size:13px;color:var(--txt3);margin:12px 0 13px">Signed in as <strong style="color:var(--txt)">${ME.phone}</strong></p>
+          <button onclick="openModal('logout-modal')" style="width:100%;padding:13px;background:rgba(255,77,109,.1);border:1.5px solid var(--red);color:var(--red);border-radius:var(--r2);font-size:14px;font-weight:700;font-family:var(--body)">Sign Out</button>
+        </div>`;
+
+      // Study chart - use requestAnimationFrame to ensure DOM is ready
+      requestAnimationFrame(()=>{
+        const days=['M','T','W','T','F','S','S'];
+        const hrs=[2,4,3,7,5,ME.hours%8+1,3];
+        const mx=Math.max(...hrs);
+        const cb=$('ch-bars'),cl=$('ch-lbs');
+        if(cb) cb.innerHTML=days.map((d,i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px"><div class="ch-bar" style="width:100%;background:${i===5?'var(--teal)':'var(--border)'};height:${(hrs[i]/mx)*56}px"></div></div>`).join('');
+        if(cl) cl.innerHTML=days.map((d,i)=>`<div class="ch-l" style="color:${i===5?'var(--teal)':'var(--txt3)'}">${d}</div>`).join('');
+      });
+    }
+    function rmFav(id){ME.favs=(ME.favs||[]).filter(x=>x!==id);toast('Removed','info');renderDash();}
+    function togP(k){ME.prefs[k]=!ME.prefs[k];toast('Saved','ok');renderDash();}
+
+    // ── CHATBOT ──
+    const BOT={
+      free:()=>{const tf=VEN.reduce((a,v)=>a+v.seats.filter(s=>s.status==='available').length,0);return `Right now there are **${tf} seats free** across all 6 venues in Subang Jaya! 🎯`;},
+      most:()=>{const b=VEN.reduce((a,v)=>{const f=v.seats.filter(s=>s.status==='available').length;return f>a.f?{v,f}:a},{v:VEN[0],f:0});return `${tIcon(b.v.type)} **${b.v.name}** has the most seats right now — **${b.f}/${b.v.total}** available in ${b.v.area}.`;},
+      power:()=>{const r=VEN.map(v=>({n:v.name,p:v.seats.filter(s=>s.status==='available'&&s.hasPower).length})).filter(x=>x.p>0);return `⚡ Free powered seats:\n${r.map(x=>`• ${x.n}: ${x.p} free`).join('\n')}`;},
+      hours:()=>`Opening hours:\n${VEN.map(v=>`• ${v.name.split(' ').slice(0,2).join(' ')}: ${v.open}–${v.close}`).join('\n')}`,
+      quiet:()=>"For quiet study I recommend **Taylor's Library** (Quiet Zone + AC) or **INTI Library** (Focused Desks). Both are great for serious studying! 📚",
+      wifi:()=>"📶 All 6 venues have free WiFi! Fastest at **The Hub Coworking** and **Sunway Library**.",
+      cafe:()=>"☕ **Kafe Arteri SS15** is the top pick for coffee lovers. **TAPAK Urban** is great for outdoor vibes with food trucks!",
+      howwork:()=>"SmartSeat uses three technologies: 1) **IoT Smart Plugs** measure current in mA to detect real use. 2) **Edge AI** on Raspberry Pi detects presence locally — no photos uploaded. 3) **WebSocket** pushes changes to your browser instantly via Socket.IO.",
+      register:()=>"To register: tap **Sign In** in the bottom nav → tap **Register** tab → enter your Malaysian phone number → verify with OTP (demo: **123456**) → set up your profile!",
+      hello:()=>"Hi! 👋 I'm SmartSeat Assistant! Ask me about seat availability, power outlets, opening hours, quiet spots, WiFi, or how SmartSeat works.",
+      thanks:()=>"You're welcome! 😊 Happy studying — good luck with your exams! 🎓",
+    };
+    function botReply(m){
+      const l=m.toLowerCase();
+      if(l.includes('hello')||l.includes('hi ')||l.includes('hey')) return BOT.hello();
+      if(l.includes('thank')) return BOT.thanks();
+      if(l.includes('most')||l.includes('best')) return BOT.most();
+      if(l.includes('power')||l.includes('outlet')||l.includes('charge')) return BOT.power();
+      if(l.includes('hour')||l.includes('open')||l.includes('close')||l.includes('time')) return BOT.hours();
+      if(l.includes('quiet')||l.includes('silent')||l.includes('focus')) return BOT.quiet();
+      if(l.includes('wifi')||l.includes('internet')||l.includes('network')) return BOT.wifi();
+      if(l.includes('cafe')||l.includes('coffee')||l.includes('food')) return BOT.cafe();
+      if(l.includes('how')||l.includes('work')||l.includes('iot')||l.includes('sensor')) return BOT.howwork();
+      if(l.includes('register')||l.includes('sign up')||l.includes('account')||l.includes('create')) return BOT.register();
+      if(l.includes('free')||l.includes('available')||l.includes('seat')) return BOT.free();
+      return "I can help with: seat availability, power outlets, opening hours, quiet spots, WiFi, and how SmartSeat works. What would you like to know? 😊";
+    }
+    function toggleChat(){
+      chatOpen=!chatOpen;
+      $('chatbox').classList.toggle('op',chatOpen);
+      $('fab-badge').style.display='none';
+      if(chatOpen&&!chatHistory.length){
+        setTimeout(()=>addBot("Hi! 👋 I'm SmartSeat Assistant. I can help you find the best study spots, check seat availability, power outlets, opening hours and more. What do you need?"),400);
+      }
+    }
+    function addBot(txt){
+      chatHistory.push({r:'bot',txt});
+      renderChat();
+      const c=$('chat-msgs');if(c)c.scrollTop=c.scrollHeight;
+    }
+    function addUsr(txt){
+      chatHistory.push({r:'usr',txt});
+      renderChat();
+      const c=$('chat-msgs');if(c)c.scrollTop=c.scrollHeight;
+    }
+    function renderChat(){
+      const c=$('chat-msgs'); if(!c) return;
+      c.innerHTML=chatHistory.map(m=>`<div class="msg ${m.r}">${m.txt.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br/>')}</div>`).join('');
+    }
+    function sendMsg(){
+      const inp=$('chat-in');
+      const txt=(inp?.value||'').trim(); if(!txt) return;
+      inp.value='';addUsr(txt);
+      const c=$('chat-msgs');
+      const t=document.createElement('div');
+      t.className='typing';t.innerHTML='<div class="tdot"></div><div class="tdot"></div><div class="tdot"></div>';
+      if(c){c.appendChild(t);c.scrollTop=c.scrollHeight;}
+      setTimeout(()=>{t.remove();addBot(botReply(txt));},600+Math.random()*600);
+    }
+    function qMsg(txt){$('chat-in').value=txt;sendMsg();}
+
+    // ── LIVE SIMULATION ──
+    function simulate(){
+      const v=VEN[ri(0,VEN.length-1)];
+      const s=v.seats[ri(0,v.seats.length-1)];
+      if(s.status==='offline'||s.status==='reserved') return;
+      const wasOcc=s.status==='occupied';
+      s.status=wasOcc?'available':'occupied';
+      s.mA=s.status==='occupied'&&s.hasPower?ri(180,1400):0;
+      s.user=s.status==='occupied'?fu():null;
+      if(curV===v.id){
+        const el=$('st-'+s.id);
+        if(el){
+          const c=SC[s.status];
+          el.style.borderColor=c;
+          el.querySelector('.seat-dot').style.background=c;
+          el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');
+          updVStats(v);renderWhos(v);
+        }
+      }
+      updMap();renderList();
+      if(ME&&(ME.favs||[]).includes(v.id)&&!wasOcc){
+        const f=v.seats.filter(s=>s.status==='available').length;
+        addNotif('📍',`${v.name}: ${f} seats free now!`);
+      }
+    }
+
+    // ── TOAST ──
+    function toast(msg,type='info'){
+      const el=document.createElement('div');
+      el.className='tst '+type;
+      el.innerHTML=`<span>${{ok:'✓',err:'✗',info:'ℹ'}[type]||'ℹ'}</span><span>${msg}</span>`;
+      $('toasts').appendChild(el);
+      setTimeout(()=>{el.style.opacity='0';el.style.transition='opacity .4s';setTimeout(()=>el.remove(),400);},3000);
+    }
+
+    // ── INIT ──
+    window.addEventListener('load',()=>{
+      renderList();
+      setupTicker();
+      setTimeout(initMap,300);
+      setInterval(simulate,8000);
+      setInterval(()=>{const n=ri(210,295);$('nav-online').textContent=n+' online';if($('hs-users'))$('hs-users').textContent=n;},14000);
+      // Dismiss modals on backdrop
+      ['logout-modal','share-modal'].forEach(id=>{
+        const el=$(id);
+        if(el)el.addEventListener('click',e=>{if(e.target===el)closeModal(id);});
+      });
+      setTimeout(()=>{for(let i=0;i<2;i++)setTimeout(simulate,i*800);},2000);
+      setStar(5);
+    });
+</script>
+</body>
+</html>
